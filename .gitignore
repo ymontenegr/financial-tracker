@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+
+# Entornos virtuales
+venv/
+.venv/
+env/
+
+# Base de datos (datos personales — no se versiona)
+*.db
+*.sqlite
+
+# Configuración local
+*.json.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Logs
+*.log
+
+# Distribución
+dist/
+build/
+*.egg-info/
+
+# OS
+.DS_Store
+Thumbs.db

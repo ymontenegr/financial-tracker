@@ -1,0 +1,159 @@
+/* ============================================================
+   Financial Tracker — Global Styles
+   ============================================================ */
+
+/* --- Sidebar ------------------------------------------------ */
+.sidebar {
+    background-color: @sidebar_bg_color;
+    min-width: 220px;
+}
+
+.sidebar-listbox {
+    background: transparent;
+    padding: 8px 0;
+}
+
+.sidebar-listbox > row {
+    border-radius: 8px;
+    margin: 2px 8px;
+    padding: 4px 0;
+}
+
+.sidebar-listbox > row:selected {
+    background-color: alpha(@accent_bg_color, 0.85);
+}
+
+.sidebar-listbox > row:hover:not(:selected) {
+    background-color: alpha(@window_fg_color, 0.06);
+}
+
+.nav-label {
+    font-size: 14px;
+    font-weight: 500;
+}
+
+/* --- KPI Cards ---------------------------------------------- */
+.kpi-card {
+    border-radius: 12px;
+    padding: 16px;
+    background-color: @card_bg_color;
+    box-shadow: 0 1px 3px alpha(black, 0.12);
+}
+
+.kpi-positive {
+    color: #2ECC71;
+    font-weight: bold;
+    font-size: 20px;
+}
+
+.kpi-warning {
+    color: #F39C12;
+    font-weight: bold;
+    font-size: 20px;
+}
+
+.kpi-negative {
+    color: #E74C3C;
+    font-weight: bold;
+    font-size: 20px;
+}
+
+.kpi-neutral {
+    font-weight: bold;
+    font-size: 20px;
+}
+
+.kpi-title {
+    font-size: 11px;
+    font-weight: 500;
+    opacity: 0.7;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+/* --- Debt urgency badges ------------------------------------- */
+.badge-overdue {
+    background-color: alpha(#E74C3C, 0.15);
+    color: #E74C3C;
+    border-radius: 6px;
+    padding: 2px 8px;
+    font-size: 11px;
+    font-weight: bold;
+}
+
+.badge-warning {
+    background-color: alpha(#F39C12, 0.15);
+    color: #F39C12;
+    border-radius: 6px;
+    padding: 2px 8px;
+    font-size: 11px;
+    font-weight: bold;
+}
+
+.badge-ok {
+    background-color: alpha(#2ECC71, 0.15);
+    color: #2ECC71;
+    border-radius: 6px;
+    padding: 2px 8px;
+    font-size: 11px;
+    font-weight: bold;
+}
+
+.badge-paid {
+    background-color: alpha(#4F8EF7, 0.15);
+    color: #4F8EF7;
+    border-radius: 6px;
+    padding: 2px 8px;
+    font-size: 11px;
+    font-weight: bold;
+}
+
+/* --- List rows ---------------------------------------------- */
+.record-row {
+    border-radius: 6px;
+    margin: 1px 4px;
+}
+
+.record-row:hover {
+    background-color: alpha(@window_fg_color, 0.04);
+}
+
+.amount-income {
+    color: #2ECC71;
+    font-weight: bold;
+}
+
+.amount-expense {
+    color: #E74C3C;
+    font-weight: bold;
+}
+
+/* --- Summary bar -------------------------------------------- */
+.summary-bar {
+    background-color: alpha(@accent_bg_color, 0.08);
+    border-radius: 8px;
+    padding: 8px 16px;
+}
+
+/* --- Section titles ----------------------------------------- */
+.section-title {
+    font-size: 16px;
+    font-weight: bold;
+}
+
+/* --- Top 10 panel ------------------------------------------- */
+.top10-panel {
+    background-color: @card_bg_color;
+    border-radius: 8px;
+    padding: 8px;
+}
+
+/* --- Search bar -------------------------------------------- */
+.search-bar {
+    border-radius: 20px;
+}
+
+/* --- Budget progress bar ------------------------------------ */
+.budget-ok       { color: #2ECC71; }
+.budget-warning  { color: #F39C12; }
+.budget-exceeded { color: #E74C3C; }

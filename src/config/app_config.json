@@ -1,0 +1,13 @@
+{
+    "app_name": "Financial Tracker",
+    "app_id": "com.yovani.FinancialTracker",
+    "version": "1.0.0",
+    "min_width": 1024,
+    "min_height": 768,
+    "default_width": 1280,
+    "default_height": 800,
+    "sidebar_width": 220,
+    "db_dir": "~/.local/share/financial-tracker",
+    "backup_dir": "~/.local/share/financial-tracker/backups",
+    "max_backups": 5
+}

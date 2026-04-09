@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg1" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#1A73E8"/>
+      <stop offset="100%" style="stop-color:#0D47A1"/>
+    </linearGradient>
+    <linearGradient id="chart1" x1="0%" y1="100%" x2="0%" y2="0%">
+      <stop offset="0%" style="stop-color:#4FC3F7"/>
+      <stop offset="100%" style="stop-color:#81D4FA"/>
+    </linearGradient>
+    <filter id="shadow1">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000" flood-opacity="0.25"/>
+    </filter>
+  </defs>
+
+  <!-- Fondo redondeado -->
+  <rect width="512" height="512" rx="100" ry="100" fill="url(#bg1)"/>
+
+  <!-- Cartera (wallet) -->
+  <rect x="80" y="160" width="352" height="220" rx="24" fill="white" opacity="0.95" filter="url(#shadow1)"/>
+  <!-- Tapa de la cartera -->
+  <rect x="80" y="160" width="352" height="60" rx="24" fill="white"/>
+  <rect x="80" y="196" width="352" height="24" fill="white"/>
+  <!-- Bolsillo derecho -->
+  <rect x="310" y="200" width="100" height="80" rx="16" fill="#E3F2FD"/>
+  <!-- Moneda en bolsillo -->
+  <circle cx="360" cy="240" r="24" fill="url(#bg1)"/>
+  <text x="360" y="247" text-anchor="middle" font-family="Arial,sans-serif" font-size="22" font-weight="bold" fill="white">$</text>
+
+  <!-- Barras de gráfico dentro de la cartera -->
+  <rect x="110" y="300" width="36" height="60" rx="6" fill="url(#chart1)" opacity="0.85"/>
+  <rect x="158" y="270" width="36" height="90" rx="6" fill="url(#chart1)" opacity="0.85"/>
+  <rect x="206" y="245" width="36" height="115" rx="6" fill="url(#chart1)" opacity="0.85"/>
+  <rect x="254" y="220" width="36" height="140" rx="6" fill="url(#chart1)" opacity="0.85"/>
+
+  <!-- Línea de tendencia sobre las barras -->
+  <polyline points="128,295 176,260 224,232 272,205" fill="none" stroke="#76FF03" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Punto final de la línea -->
+  <circle cx="272" cy="205" r="7" fill="#76FF03"/>
+</svg>

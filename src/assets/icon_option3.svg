@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg3" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#7C3AED"/>
+      <stop offset="100%" style="stop-color:#3730A3"/>
+    </linearGradient>
+    <linearGradient id="card3" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#A78BFA"/>
+      <stop offset="100%" style="stop-color:#7C3AED"/>
+    </linearGradient>
+    <linearGradient id="line3" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" style="stop-color:#34D399"/>
+      <stop offset="100%" style="stop-color:#6EE7B7"/>
+    </linearGradient>
+    <filter id="glow3">
+      <feGaussianBlur stdDeviation="4" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <!-- Fondo redondeado -->
+  <rect width="512" height="512" rx="100" ry="100" fill="url(#bg3)"/>
+
+  <!-- Tarjeta de crédito / panel principal -->
+  <rect x="64" y="140" width="384" height="240" rx="28" fill="url(#card3)" opacity="0.35"/>
+  <rect x="64" y="140" width="384" height="240" rx="28" fill="none" stroke="white" stroke-width="2" opacity="0.3"/>
+
+  <!-- Chip de tarjeta -->
+  <rect x="104" y="180" width="56" height="44" rx="8" fill="#FDE68A" opacity="0.9"/>
+  <line x1="132" y1="180" x2="132" y2="224" stroke="#D97706" stroke-width="2" opacity="0.6"/>
+  <line x1="104" y1="202" x2="160" y2="202" stroke="#D97706" stroke-width="2" opacity="0.6"/>
+
+  <!-- Letras FT grandes -->
+  <text x="176" y="230" font-family="Arial Black,Arial,sans-serif" font-size="80" font-weight="900"
+        fill="white" opacity="0.15" letter-spacing="-4">FT</text>
+
+  <!-- Línea de gráfico con área rellena -->
+  <defs>
+    <linearGradient id="area3" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#34D399;stop-opacity:0.5"/>
+      <stop offset="100%" style="stop-color:#34D399;stop-opacity:0"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Área bajo la curva -->
+  <path d="M90,340 L140,300 L195,310 L250,265 L305,250 L360,215 L422,195 L422,380 L90,380 Z"
+        fill="url(#area3)"/>
+
+  <!-- Línea de tendencia -->
+  <polyline points="90,340 140,300 195,310 250,265 305,250 360,215 422,195"
+            fill="none" stroke="url(#line3)" stroke-width="6"
+            stroke-linecap="round" stroke-linejoin="round" filter="url(#glow3)"/>
+
+  <!-- Puntos en la línea -->
+  <circle cx="90"  cy="340" r="6" fill="#34D399"/>
+  <circle cx="195" cy="310" r="6" fill="#34D399"/>
+  <circle cx="305" cy="250" r="6" fill="#34D399"/>
+  <circle cx="422" cy="195" r="8" fill="white" stroke="#34D399" stroke-width="3"/>
+
+  <!-- Flecha hacia arriba junto al último punto -->
+  <polygon points="422,155 408,178 436,178" fill="#34D399" opacity="0.9"/>
+
+  <!-- Texto "Financial Tracker" pequeño abajo -->
+  <text x="256" y="460" text-anchor="middle" font-family="Arial,sans-serif"
+        font-size="28" font-weight="bold" fill="white" opacity="0.7" letter-spacing="2">FINANCIAL TRACKER</text>
+</svg>

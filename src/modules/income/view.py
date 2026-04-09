@@ -4,7 +4,7 @@
 import gi
 gi.require_version('Gtk', '4.0')
 gi.require_version('Adw', '1')
-from gi.repository import Gtk, Adw
+from gi.repository import Gtk, Adw, GLib
 
 from datetime import datetime
 from utils.helpers import format_currency, format_date_display, today_display, parse_date_input, month_name
@@ -226,7 +226,7 @@ class IncomesView(Gtk.Box):
                 self.db.add_income(**data)
                 self.toast_cb('Ingreso registrado.')
             self.refresh()
-        dialog.destroy()
+        GLib.idle_add(dialog.destroy)
 
     def _confirm_delete(self, record):
         dialog = Adw.MessageDialog(
@@ -241,7 +241,7 @@ class IncomesView(Gtk.Box):
         dialog.present()
 
     def _on_delete_response(self, dialog, response_id, record):
-        dialog.destroy()
+        GLib.idle_add(dialog.destroy)
         if response_id == 'delete':
             self.db.delete_income(record['id'])
             self.toast_cb('Ingreso eliminado.')

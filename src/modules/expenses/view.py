@@ -4,7 +4,7 @@
 import gi
 gi.require_version('Gtk', '4.0')
 gi.require_version('Adw', '1')
-from gi.repository import Gtk, Adw
+from gi.repository import Gtk, Adw, GLib
 
 from datetime import datetime
 from utils.helpers import format_currency, format_date_display, today_display, parse_date_input
@@ -303,7 +303,7 @@ class ExpensesView(Gtk.Box):
                 self.db.add_expense(**data)
                 self.toast_cb('Gasto registrado.')
             self.refresh()
-        dialog.destroy()
+        GLib.idle_add(dialog.destroy)
 
     def _duplicate(self, record):
         self.db.duplicate_expense(record['id'])
@@ -323,7 +323,7 @@ class ExpensesView(Gtk.Box):
         dialog.present()
 
     def _on_delete_response(self, dialog, response_id, record):
-        dialog.destroy()
+        GLib.idle_add(dialog.destroy)
         if response_id == 'delete':
             self.db.delete_expense(record['id'])
             self.toast_cb('Gasto eliminado.')

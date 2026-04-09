@@ -9,10 +9,13 @@ from reportlab.platypus import (
     SimpleDocTemplate, Paragraph, Table, TableStyle,
     Spacer, HRFlowable
 )
-from reportlab.lib.enums import TA_CENTER, TA_RIGHT
+from reportlab.lib.enums import TA_CENTER, TA_RIGHT, TA_LEFT
 from datetime import datetime
 
 PAGE_W, PAGE_H = A4
+MARGIN = 2 * cm
+USABLE_W = PAGE_W - 2 * MARGIN   # ~17 cm
+
 BLUE   = colors.HexColor('#4F8EF7')
 GREEN  = colors.HexColor('#2ECC71')
 RED    = colors.HexColor('#E74C3C')
@@ -25,7 +28,7 @@ def _base_doc(filepath, title):
     return SimpleDocTemplate(
         filepath,
         pagesize=A4,
-        rightMargin=2*cm, leftMargin=2*cm,
+        rightMargin=MARGIN, leftMargin=MARGIN,
         topMargin=2*cm, bottomMargin=2*cm,
         title=title,
         author='Financial Tracker',
@@ -38,34 +41,43 @@ def _styles():
     s.add(ParagraphStyle('Section',   fontSize=12, textColor=BLUE, spaceBefore=12, spaceAfter=4, fontName='Helvetica-Bold'))
     s.add(ParagraphStyle('Footer',    fontSize=8,  textColor=GRAY, alignment=TA_CENTER))
     s.add(ParagraphStyle('RightBold', fontSize=10, fontName='Helvetica-Bold', alignment=TA_RIGHT))
+    s.add(ParagraphStyle('Cell',      fontSize=9,  leading=12))
+    s.add(ParagraphStyle('CellRight', fontSize=9,  leading=12, alignment=TA_RIGHT))
+    s.add(ParagraphStyle('CellHdr',   fontSize=10, leading=13, fontName='Helvetica-Bold',
+                         textColor=colors.white))
     return s
+
+
+def _p(text, style):
+    """Wrap text in a Paragraph so ReportLab handles line breaks."""
+    return Paragraph(str(text) if text is not None else '', style)
 
 
 def _header_footer(canvas, doc, title, user_name):
     canvas.saveState()
     canvas.setFont('Helvetica-Bold', 14)
     canvas.setFillColor(BLUE)
-    canvas.drawString(2*cm, PAGE_H - 1.5*cm, 'Financial Tracker')
+    canvas.drawString(MARGIN, PAGE_H - 1.5*cm, 'Financial Tracker')
     canvas.setFont('Helvetica', 9)
     canvas.setFillColor(GRAY)
-    canvas.drawRightString(PAGE_W - 2*cm, PAGE_H - 1.5*cm, title)
+    canvas.drawRightString(PAGE_W - MARGIN, PAGE_H - 1.5*cm, title)
     canvas.setFont('Helvetica', 8)
-    canvas.drawString(2*cm, 1*cm, f'Generado: {datetime.now().strftime("%d/%m/%Y %H:%M")}  |  {user_name}')
-    canvas.drawRightString(PAGE_W - 2*cm, 1*cm, f'Página {doc.page}')
+    canvas.drawString(MARGIN, 1*cm, f'Generado: {datetime.now().strftime("%d/%m/%Y %H:%M")}  |  {user_name}')
+    canvas.drawRightString(PAGE_W - MARGIN, 1*cm, f'Página {doc.page}')
     canvas.restoreState()
 
 
 def _table_style(has_header=True):
     base = [
-        ('FONTNAME',   (0, 0), (-1, -1), 'Helvetica'),
-        ('FONTSIZE',   (0, 0), (-1, -1), 9),
-        ('GRID',       (0, 0), (-1, -1), 0.5, colors.lightgrey),
-        ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, LIGHT]),
-        ('VALIGN',     (0, 0), (-1, -1), 'MIDDLE'),
-        ('LEFTPADDING',  (0, 0), (-1, -1), 6),
-        ('RIGHTPADDING', (0, 0), (-1, -1), 6),
-        ('TOPPADDING',   (0, 0), (-1, -1), 4),
-        ('BOTTOMPADDING',(0, 0), (-1, -1), 4),
+        ('FONTNAME',        (0, 0), (-1, -1), 'Helvetica'),
+        ('FONTSIZE',        (0, 0), (-1, -1), 9),
+        ('GRID',            (0, 0), (-1, -1), 0.5, colors.lightgrey),
+        ('ROWBACKGROUNDS',  (0, 1), (-1, -1), [colors.white, LIGHT]),
+        ('VALIGN',          (0, 0), (-1, -1), 'MIDDLE'),
+        ('LEFTPADDING',     (0, 0), (-1, -1), 6),
+        ('RIGHTPADDING',    (0, 0), (-1, -1), 6),
+        ('TOPPADDING',      (0, 0), (-1, -1), 5),
+        ('BOTTOMPADDING',   (0, 0), (-1, -1), 5),
     ]
     if has_header:
         base += [
@@ -92,25 +104,38 @@ def export_monthly_report(filepath, data, year, month, user_name, currency_symbo
     # KPI summary
     summary = data['summary']
     kpi_data = [
-        ['Ingresos', f"{currency_symbol}{summary['income']:,.0f}"],
-        ['Gastos',   f"{currency_symbol}{summary['expense']:,.0f}"],
-        ['Balance',  f"{currency_symbol}{summary['balance']:,.0f}"],
+        [_p('Ingresos', s['Cell']), _p(f"{currency_symbol}{summary['income']:,.0f}", s['CellRight'])],
+        [_p('Gastos',   s['Cell']), _p(f"{currency_symbol}{summary['expense']:,.0f}", s['CellRight'])],
+        [_p('Balance',  s['Cell']), _p(f"{currency_symbol}{summary['balance']:,.0f}", s['CellRight'])],
     ]
-    kpi_table = Table(kpi_data, colWidths=[8*cm, 8*cm])
+    kpi_table = Table(kpi_data, colWidths=[USABLE_W * 0.6, USABLE_W * 0.4])
     kpi_table.setStyle(_table_style(has_header=False))
     story.append(kpi_table)
     story.append(Spacer(1, 0.5*cm))
 
+    # Columnas: Fecha | Tipo | Descripción | Método | Monto
+    # Anchos:   2.2   | 3.2  | 4.8         | 4.0    | 2.8  = 17 cm
+    col_5 = [2.2*cm, 3.2*cm, 4.8*cm, 4.0*cm, 2.8*cm]
+
     # Ingresos
     story.append(Paragraph('Ingresos', s['Section']))
     if data['incomes']:
-        rows = [['Fecha', 'Tipo', 'Descripción', 'Método', 'Monto']]
+        rows = [[
+            _p('Fecha',       s['CellHdr']),
+            _p('Tipo',        s['CellHdr']),
+            _p('Descripción', s['CellHdr']),
+            _p('Método',      s['CellHdr']),
+            _p('Monto',       s['CellHdr']),
+        ]]
         for r in data['incomes']:
             rows.append([
-                r.get('date', ''), r.get('type_name', ''), r.get('description', ''),
-                r.get('method_name', ''), f"{currency_symbol}{r['amount']:,.0f}"
+                _p(r.get('date', ''),        s['Cell']),
+                _p(r.get('type_name', ''),   s['Cell']),
+                _p(r.get('description', ''), s['Cell']),
+                _p(r.get('method_name', ''), s['Cell']),
+                _p(f"{currency_symbol}{r['amount']:,.0f}", s['CellRight']),
             ])
-        t = Table(rows, colWidths=[2.5*cm, 3*cm, 5*cm, 3*cm, 2.5*cm])
+        t = Table(rows, colWidths=col_5)
         t.setStyle(_table_style())
         story.append(t)
     else:
@@ -121,13 +146,22 @@ def export_monthly_report(filepath, data, year, month, user_name, currency_symbo
     # Gastos
     story.append(Paragraph('Gastos', s['Section']))
     if data['expenses']:
-        rows = [['Fecha', 'Categoría', 'Descripción', 'Método', 'Monto']]
+        rows = [[
+            _p('Fecha',       s['CellHdr']),
+            _p('Categoría',   s['CellHdr']),
+            _p('Descripción', s['CellHdr']),
+            _p('Método',      s['CellHdr']),
+            _p('Monto',       s['CellHdr']),
+        ]]
         for r in data['expenses']:
             rows.append([
-                r.get('date', ''), r.get('category_name', ''), r.get('description', ''),
-                r.get('method_name', ''), f"{currency_symbol}{r['amount']:,.0f}"
+                _p(r.get('date', ''),            s['Cell']),
+                _p(r.get('category_name', ''),   s['Cell']),
+                _p(r.get('description', ''),     s['Cell']),
+                _p(r.get('method_name', ''),     s['Cell']),
+                _p(f"{currency_symbol}{r['amount']:,.0f}", s['CellRight']),
             ])
-        t = Table(rows, colWidths=[2.5*cm, 3*cm, 5*cm, 3*cm, 2.5*cm])
+        t = Table(rows, colWidths=col_5)
         t.setStyle(_table_style())
         story.append(t)
     else:
@@ -152,23 +186,33 @@ def export_annual_report(filepath, data, year, user_name, currency_symbol, month
     story.append(Paragraph(f'Reporte Anual — {year}', s['Section']))
     story.append(HRFlowable(width='100%', color=BLUE, spaceAfter=8))
 
-    rows = [['Mes', 'Ingresos', 'Gastos', 'Balance']]
+    col_4 = [USABLE_W / 4] * 4
+
+    rows = [[
+        _p('Mes',      s['CellHdr']),
+        _p('Ingresos', s['CellHdr']),
+        _p('Gastos',   s['CellHdr']),
+        _p('Balance',  s['CellHdr']),
+    ]]
     for r in data:
         rows.append([
-            month_names[r['month']],
-            f"{currency_symbol}{r['income']:,.0f}",
-            f"{currency_symbol}{r['expense']:,.0f}",
-            f"{currency_symbol}{r['balance']:,.0f}",
+            _p(month_names[r['month']],                       s['Cell']),
+            _p(f"{currency_symbol}{r['income']:,.0f}",        s['CellRight']),
+            _p(f"{currency_symbol}{r['expense']:,.0f}",       s['CellRight']),
+            _p(f"{currency_symbol}{r['balance']:,.0f}",       s['CellRight']),
         ])
     total_income  = sum(r['income']  for r in data)
     total_expense = sum(r['expense'] for r in data)
-    rows.append(['TOTAL', f"{currency_symbol}{total_income:,.0f}",
-                 f"{currency_symbol}{total_expense:,.0f}",
-                 f"{currency_symbol}{total_income - total_expense:,.0f}"])
+    rows.append([
+        _p('TOTAL', s['Cell']),
+        _p(f"{currency_symbol}{total_income:,.0f}",                     s['CellRight']),
+        _p(f"{currency_symbol}{total_expense:,.0f}",                    s['CellRight']),
+        _p(f"{currency_symbol}{total_income - total_expense:,.0f}",     s['CellRight']),
+    ])
 
-    t = Table(rows, colWidths=[4*cm, 4*cm, 4*cm, 4*cm])
+    t = Table(rows, colWidths=col_4)
     style = _table_style()
-    style.add('FONTNAME', (0, -1), (-1, -1), 'Helvetica-Bold')
+    style.add('FONTNAME',   (0, -1), (-1, -1), 'Helvetica-Bold')
     style.add('BACKGROUND', (0, -1), (-1, -1), LIGHT)
     t.setStyle(style)
     story.append(t)
@@ -192,17 +236,33 @@ def export_category_report(filepath, rows, category_name, user_name, currency_sy
     story.append(Paragraph(title, s['Section']))
     story.append(HRFlowable(width='100%', color=BLUE, spaceAfter=8))
 
+    # Columnas: Fecha | Descripción | Método | Recurrente | Monto
+    # Anchos:   2.2   | 6.5         | 4.0    | 2.0        | 2.3  = 17 cm
+    col_cat = [2.2*cm, 6.5*cm, 4.0*cm, 2.0*cm, 2.3*cm]
+
     if rows:
         total = sum(r['amount'] for r in rows)
-        table_rows = [['Fecha', 'Descripción', 'Método', 'Recurrente', 'Monto']]
+        table_rows = [[
+            _p('Fecha',       s['CellHdr']),
+            _p('Descripción', s['CellHdr']),
+            _p('Método',      s['CellHdr']),
+            _p('Recurrente',  s['CellHdr']),
+            _p('Monto',       s['CellHdr']),
+        ]]
         for r in rows:
             table_rows.append([
-                r.get('date', ''), r.get('description', ''),
-                r.get('method_name', ''), 'Sí' if r.get('is_recurring') else 'No',
-                f"{currency_symbol}{r['amount']:,.0f}"
+                _p(r.get('date', ''),                          s['Cell']),
+                _p(r.get('description', ''),                   s['Cell']),
+                _p(r.get('method_name', ''),                   s['Cell']),
+                _p('Sí' if r.get('is_recurring') else 'No',   s['Cell']),
+                _p(f"{currency_symbol}{r['amount']:,.0f}",     s['CellRight']),
             ])
-        table_rows.append(['', '', '', 'TOTAL', f"{currency_symbol}{total:,.0f}"])
-        t = Table(table_rows, colWidths=[2.5*cm, 6*cm, 3*cm, 2.5*cm, 2*cm])
+        table_rows.append([
+            _p('', s['Cell']), _p('', s['Cell']), _p('', s['Cell']),
+            _p('TOTAL', s['Cell']),
+            _p(f"{currency_symbol}{total:,.0f}", s['CellRight']),
+        ])
+        t = Table(table_rows, colWidths=col_cat)
         style = _table_style()
         style.add('FONTNAME', (0, -1), (-1, -1), 'Helvetica-Bold')
         t.setStyle(style)
@@ -228,15 +288,27 @@ def export_debt_report(filepath, rows, user_name, currency_symbol):
     story.append(Paragraph(title, s['Section']))
     story.append(HRFlowable(width='100%', color=BLUE, spaceAfter=8))
 
+    # Columnas: Nombre | Categoría | Monto | Vencimiento | Estado
+    # Anchos:   4.5    | 3.5       | 3.0   | 2.8         | 3.2   = 17 cm
+    col_debt = [4.5*cm, 3.5*cm, 3.0*cm, 2.8*cm, 3.2*cm]
+
     if rows:
-        table_rows = [['Nombre', 'Categoría', 'Monto', 'Vencimiento', 'Estado']]
+        table_rows = [[
+            _p('Nombre',       s['CellHdr']),
+            _p('Categoría',    s['CellHdr']),
+            _p('Monto',        s['CellHdr']),
+            _p('Vencimiento',  s['CellHdr']),
+            _p('Estado',       s['CellHdr']),
+        ]]
         for r in rows:
             table_rows.append([
-                r.get('name', ''), r.get('category_name', ''),
-                f"{currency_symbol}{r['amount']:,.0f}",
-                r.get('due_date', ''), r.get('status_name', '')
+                _p(r.get('name', ''),        s['Cell']),
+                _p(r.get('category_name', ''), s['Cell']),
+                _p(f"{currency_symbol}{r['amount']:,.0f}", s['CellRight']),
+                _p(r.get('due_date', ''),    s['Cell']),
+                _p(r.get('status_name', ''), s['Cell']),
             ])
-        t = Table(table_rows, colWidths=[4*cm, 3*cm, 3*cm, 3*cm, 3*cm])
+        t = Table(table_rows, colWidths=col_debt)
         t.setStyle(_table_style())
         story.append(t)
     else:
@@ -260,19 +332,29 @@ def export_balance_report(filepath, rows, user_name, currency_symbol, month_name
     story.append(Paragraph(title, s['Section']))
     story.append(HRFlowable(width='100%', color=BLUE, spaceAfter=8))
 
+    # Columnas: Período | Ingresos | Gastos | Balance Mes | Acumulado
+    # Anchos:   3.4     | 3.4      | 3.4    | 3.4         | 3.4  = 17 cm
+    col_bal = [USABLE_W / 5] * 5
+
     if rows:
-        table_rows = [['Período', 'Ingresos', 'Gastos', 'Balance Mes', 'Acumulado']]
+        table_rows = [[
+            _p('Período',     s['CellHdr']),
+            _p('Ingresos',    s['CellHdr']),
+            _p('Gastos',      s['CellHdr']),
+            _p('Balance Mes', s['CellHdr']),
+            _p('Acumulado',   s['CellHdr']),
+        ]]
         cumulative = 0
         for r in rows:
             cumulative += r['balance']
             table_rows.append([
-                f"{month_names[r['month']]} {r['year']}",
-                f"{currency_symbol}{r['income']:,.0f}",
-                f"{currency_symbol}{r['expense']:,.0f}",
-                f"{currency_symbol}{r['balance']:,.0f}",
-                f"{currency_symbol}{cumulative:,.0f}",
+                _p(f"{month_names[r['month']]} {r['year']}",  s['Cell']),
+                _p(f"{currency_symbol}{r['income']:,.0f}",    s['CellRight']),
+                _p(f"{currency_symbol}{r['expense']:,.0f}",   s['CellRight']),
+                _p(f"{currency_symbol}{r['balance']:,.0f}",   s['CellRight']),
+                _p(f"{currency_symbol}{cumulative:,.0f}",     s['CellRight']),
             ])
-        t = Table(table_rows, colWidths=[3.5*cm, 3.5*cm, 3.5*cm, 3.5*cm, 3*cm])
+        t = Table(table_rows, colWidths=col_bal)
         t.setStyle(_table_style())
         story.append(t)
 

@@ -2,3 +2,4 @@ pygobject
 keyring
 matplotlib
 reportlab
+cairosvg

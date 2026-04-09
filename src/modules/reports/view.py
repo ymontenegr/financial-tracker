@@ -70,18 +70,18 @@ class ReportsView(Gtk.Box):
             row.set_child(lbl)
             self._type_list.append(row)
 
-        self._type_list.select_row(self._type_list.get_row_at_index(0))
-
         sep = Gtk.Separator()
         sep.set_margin_top(12)
         sep.set_margin_bottom(12)
         left.append(sep)
 
-        # Contenedor de parámetros (dinámico)
+        # Contenedor de parámetros — debe crearse ANTES de select_row
         self._params_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         self._params_box.set_margin_start(12)
         self._params_box.set_margin_end(12)
         left.append(self._params_box)
+
+        self._type_list.select_row(self._type_list.get_row_at_index(0))
 
         spacer = Gtk.Box()
         spacer.set_vexpand(True)
@@ -108,7 +108,7 @@ class ReportsView(Gtk.Box):
         btn_box.append(csv_btn)
 
     def _on_type_selected(self, listbox, row):
-        if row is None:
+        if row is None or not hasattr(self, '_preview_box'):
             return
         self._current_type = row.get_name()
         self._show_params(self._current_type)

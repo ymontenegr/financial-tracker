@@ -637,7 +637,7 @@ class Database:
 
     def get_expense_by_category(self, year, month):
         return self._fetchall(
-            '''SELECT ec.name, ec.color, SUM(er.amount) AS total
+            '''SELECT er.category_id, ec.name, ec.color, SUM(er.amount) AS total
                FROM expense_records er
                LEFT JOIN expense_categories ec ON er.category_id = ec.id
                WHERE strftime('%Y', er.date) = ? AND strftime('%m', er.date) = ?

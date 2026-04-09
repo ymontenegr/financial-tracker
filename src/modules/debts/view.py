@@ -4,7 +4,7 @@
 import gi
 gi.require_version('Gtk', '4.0')
 gi.require_version('Adw', '1')
-from gi.repository import Gtk, Adw
+from gi.repository import Gtk, Adw, GLib
 
 from datetime import datetime
 from utils.helpers import (
@@ -214,7 +214,6 @@ class DebtsView(Gtk.Box):
         status_btn.set_valign(Gtk.Align.CENTER)
         status_btn.add_css_class('flat')
 
-        menu = Gtk.Menu()
         popover = Gtk.Popover()
         status_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         status_box.set_margin_top(8)
@@ -306,7 +305,7 @@ class DebtsView(Gtk.Box):
         if response_id == Gtk.ResponseType.OK:
             data = dialog.get_data()
             if not data:
-                return
+                return  # Validación falló: el dialog sigue abierto para corregir
             if record:
                 self.db.update_debt(record['id'], **data)
                 self.toast_cb('Deuda actualizada.')
@@ -314,7 +313,7 @@ class DebtsView(Gtk.Box):
                 self.db.add_debt(**data)
                 self.toast_cb('Deuda registrada.')
             self.refresh()
-        dialog.destroy()
+        GLib.idle_add(dialog.destroy)
 
     def _confirm_delete(self, record):
         dialog = Adw.MessageDialog(
@@ -329,7 +328,7 @@ class DebtsView(Gtk.Box):
         dialog.present()
 
     def _on_delete_response(self, dialog, response_id, record):
-        dialog.destroy()
+        GLib.idle_add(dialog.destroy)
         if response_id == 'delete':
             self.db.delete_debt(record['id'])
             self.toast_cb('Deuda eliminada.')

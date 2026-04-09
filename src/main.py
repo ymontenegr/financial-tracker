@@ -162,7 +162,7 @@ class MainWindow(Adw.ApplicationWindow):
         return row
 
     def _on_nav_selected(self, listbox, row):
-        if row is None:
+        if row is None or not hasattr(self, 'stack'):
             return
         name = row.get_name()
         self.stack.set_visible_child_name(name)
@@ -328,6 +328,7 @@ class FinancialTrackerApp(Adw.Application):
     def _on_activate(self, app):
         self.db = Database()
         win = MainWindow(db=self.db, application=app)
+        win.set_icon_name('com.yovani.FinancialTracker')
         win.present()
 
     def _setup_actions(self):

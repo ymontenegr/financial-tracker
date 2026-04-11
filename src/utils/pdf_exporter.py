@@ -363,6 +363,99 @@ def export_balance_report(filepath, rows, user_name, currency_symbol, month_name
 
 
 # ------------------------------------------------------------------
+# R6 — Reporte de Auditoría
+# ------------------------------------------------------------------
+def export_audit_report(filepath, rows, user_name, month_name, year):
+    from functools import partial
+    title = f'Auditoría — {month_name} {year}'
+    doc   = _base_doc(filepath, title)
+    s     = _styles()
+    story = []
+
+    story.append(Paragraph('Financial Tracker', s['AppTitle']))
+    story.append(Paragraph(title, s['Section']))
+    story.append(HRFlowable(width='100%', color=BLUE, spaceAfter=8))
+
+    if rows:
+        story.append(Paragraph(f'Total de registros: {len(rows)}', s['Normal']))
+        story.append(Spacer(1, 0.3*cm))
+
+        # Anchos: Fecha/Hora | Tabla | ID | Acción | Campo | Usuario | Val.Ant | Val.Nuevo
+        # Total = 17 cm
+        col_audit = [3.2*cm, 2.8*cm, 1.0*cm, 1.8*cm, 2.2*cm, 2.2*cm, 1.9*cm, 1.9*cm]
+
+        table_rows = [[
+            _p('Fecha/Hora',     s['CellHdr']),
+            _p('Tabla',         s['CellHdr']),
+            _p('ID',            s['CellHdr']),
+            _p('Acción',        s['CellHdr']),
+            _p('Campo',         s['CellHdr']),
+            _p('Usuario',       s['CellHdr']),
+            _p('Valor anterior',s['CellHdr']),
+            _p('Valor nuevo',   s['CellHdr']),
+        ]]
+
+        # Estilos de acción por color
+        action_colors = {
+            'INSERT': colors.HexColor('#D5F5E3'),
+            'UPDATE': colors.HexColor('#FEF9E7'),
+            'DELETE': colors.HexColor('#FADBD8'),
+        }
+
+        row_styles = []
+        for i, r in enumerate(rows, 1):
+            action = r.get('action', '')
+            table_rows.append([
+                _p(str(r.get('changed_at', ''))[:19], s['Cell']),
+                _p(r.get('table_name', ''),            s['Cell']),
+                _p(str(r.get('record_id', '')),        s['Cell']),
+                _p(action,                              s['Cell']),
+                _p(r.get('field_name', '') or '',       s['Cell']),
+                _p(r.get('user_name',  '') or '',       s['Cell']),
+                _p(str(r.get('old_value', '') or ''),  s['Cell']),
+                _p(str(r.get('new_value', '') or ''),  s['Cell']),
+            ])
+            if action in action_colors:
+                row_styles.append(
+                    ('BACKGROUND', (0, i), (-1, i), action_colors[action])
+                )
+
+        t = Table(table_rows, colWidths=col_audit, repeatRows=1)
+        style = _table_style()
+        for rs in row_styles:
+            style.add(*rs)
+        t.setStyle(style)
+        story.append(t)
+
+        # Leyenda
+        story.append(Spacer(1, 0.4*cm))
+        legend_data = [[
+            _p('■ INSERT — Nuevo registro', s['Cell']),
+            _p('■ UPDATE — Modificación', s['Cell']),
+            _p('■ DELETE — Eliminación', s['Cell']),
+        ]]
+        legend = Table(legend_data, colWidths=[USABLE_W / 3] * 3)
+        legend.setStyle(TableStyle([
+            ('BACKGROUND', (0, 0), (0, 0), action_colors['INSERT']),
+            ('BACKGROUND', (1, 0), (1, 0), action_colors['UPDATE']),
+            ('BACKGROUND', (2, 0), (2, 0), action_colors['DELETE']),
+            ('FONTSIZE',   (0, 0), (-1, -1), 8),
+            ('GRID',       (0, 0), (-1, -1), 0.5, colors.lightgrey),
+            ('LEFTPADDING',(0, 0), (-1, -1), 6),
+            ('TOPPADDING', (0, 0), (-1, -1), 4),
+            ('BOTTOMPADDING',(0, 0),(-1,-1),4),
+        ]))
+        story.append(legend)
+    else:
+        story.append(Paragraph('Sin registros de auditoría para el período seleccionado.',
+                               s['Normal']))
+
+    doc.build(story,
+              onFirstPage=partial(_header_footer, title=title, user_name=user_name),
+              onLaterPages=partial(_header_footer, title=title, user_name=user_name))
+
+
+# ------------------------------------------------------------------
 # CSV genérico
 # ------------------------------------------------------------------
 def export_csv(filepath, rows, fields):

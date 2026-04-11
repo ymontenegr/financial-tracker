@@ -136,12 +136,15 @@ class Database:
                     table_name TEXT,
                     record_id  INTEGER,
                     action     TEXT,
+                    field_name TEXT,
                     old_value  TEXT,
                     new_value  TEXT,
+                    user_name  TEXT,
                     changed_at DATETIME DEFAULT CURRENT_TIMESTAMP
                 );
             ''')
             conn.commit()
+        self._migrate_schema()
 
     # ------------------------------------------------------------------
     # SEED DATA
@@ -226,6 +229,23 @@ class Database:
             conn.commit()
 
     # ------------------------------------------------------------------
+    # MIGRACIÓN DE SCHEMA (idempotente)
+    # ------------------------------------------------------------------
+    def _migrate_schema(self):
+        """Añade columnas nuevas sin romper bases de datos existentes."""
+        migrations = [
+            ('audit_log', 'field_name', 'TEXT'),
+            ('audit_log', 'user_name',  'TEXT'),
+        ]
+        with sqlite3.connect(self.db_path) as conn:
+            for table, column, col_type in migrations:
+                try:
+                    conn.execute(f'ALTER TABLE {table} ADD COLUMN {column} {col_type}')
+                    conn.commit()
+                except sqlite3.OperationalError:
+                    pass  # columna ya existe
+
+    # ------------------------------------------------------------------
     # HELPERS INTERNOS
     # ------------------------------------------------------------------
     def _fetchall(self, sql, params=()):
@@ -245,6 +265,23 @@ class Database:
             conn.commit()
             return cur.lastrowid
 
+    def _get_current_user(self):
+        """Retorna el nombre de usuario configurado en app_settings."""
+        return self.get_setting('user_name') or 'Usuario'
+
+    def _log_field(self, conn, table_name, record_id, action, field_name,
+                   old_value, new_value):
+        """Inserta una fila en audit_log usando una conexión existente (atómico)."""
+        conn.execute(
+            '''INSERT INTO audit_log
+               (table_name, record_id, action, field_name, old_value, new_value, user_name)
+               VALUES (?, ?, ?, ?, ?, ?, ?)''',
+            (table_name, record_id, action, field_name,
+             str(old_value) if old_value is not None else None,
+             str(new_value) if new_value is not None else None,
+             self._get_current_user())
+        )
+
     # ------------------------------------------------------------------
     # APP SETTINGS
     # ------------------------------------------------------------------
@@ -252,11 +289,28 @@ class Database:
         row = self._fetchone('SELECT value FROM app_settings WHERE key = ?', (key,))
         return row['value'] if row else None
 
+    _AUDITABLE_SETTINGS = {
+        'user_name', 'currency', 'currency_symbol',
+        'initial_balance', 'date_format', 'theme'
+    }
+
     def set_setting(self, key, value):
-        self._execute(
-            'INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?)',
-            (key, value)
-        )
+        if key in self._AUDITABLE_SETTINGS:
+            old_val = self.get_setting(key)
+            with sqlite3.connect(self.db_path) as conn:
+                conn.execute(
+                    'INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?)',
+                    (key, value)
+                )
+                if str(old_val) != str(value):
+                    self._log_field(conn, 'app_settings', 0, 'UPDATE',
+                                    key, old_val, value)
+                conn.commit()
+        else:
+            self._execute(
+                'INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?)',
+                (key, value)
+            )
 
     def get_all_settings(self):
         return {r['key']: r['value'] for r in self._fetchall('SELECT key, value FROM app_settings')}
@@ -360,24 +414,58 @@ class Database:
     # ------------------------------------------------------------------
     # INCOME RECORDS
     # ------------------------------------------------------------------
+    _INCOME_FIELDS = ['income_type_id', 'amount', 'description', 'date', 'payment_method_id']
+
     def add_income(self, income_type_id, amount, description, date_str, payment_method_id):
-        return self._execute(
-            '''INSERT INTO income_records
-               (income_type_id, amount, description, date, payment_method_id)
-               VALUES (?, ?, ?, ?, ?)''',
-            (income_type_id, amount, description, date_str, payment_method_id)
-        )
+        new_vals = dict(zip(self._INCOME_FIELDS,
+                            [income_type_id, amount, description, date_str, payment_method_id]))
+        with sqlite3.connect(self.db_path) as conn:
+            cur = conn.execute(
+                '''INSERT INTO income_records
+                   (income_type_id, amount, description, date, payment_method_id)
+                   VALUES (?, ?, ?, ?, ?)''',
+                (income_type_id, amount, description, date_str, payment_method_id)
+            )
+            rid = cur.lastrowid
+            for field, val in new_vals.items():
+                self._log_field(conn, 'income_records', rid, 'INSERT', field, None, val)
+            conn.commit()
+        return rid
 
     def update_income(self, id_, income_type_id, amount, description, date_str, payment_method_id):
-        self._execute(
-            '''UPDATE income_records
-               SET income_type_id=?, amount=?, description=?, date=?, payment_method_id=?
-               WHERE id=?''',
-            (income_type_id, amount, description, date_str, payment_method_id, id_)
-        )
+        new_vals = dict(zip(self._INCOME_FIELDS,
+                            [income_type_id, amount, description, date_str, payment_method_id]))
+        with sqlite3.connect(self.db_path) as conn:
+            conn.row_factory = sqlite3.Row
+            old = dict(conn.execute(
+                'SELECT * FROM income_records WHERE id=?', (id_,)
+            ).fetchone() or {})
+            conn.row_factory = None
+            conn.execute(
+                '''UPDATE income_records
+                   SET income_type_id=?, amount=?, description=?, date=?, payment_method_id=?
+                   WHERE id=?''',
+                (income_type_id, amount, description, date_str, payment_method_id, id_)
+            )
+            for field, new_val in new_vals.items():
+                old_val = old.get(field)
+                if str(old_val) != str(new_val):
+                    self._log_field(conn, 'income_records', id_, 'UPDATE',
+                                    field, old_val, new_val)
+            conn.commit()
 
     def delete_income(self, id_):
-        self._execute('DELETE FROM income_records WHERE id = ?', (id_,))
+        with sqlite3.connect(self.db_path) as conn:
+            conn.row_factory = sqlite3.Row
+            old = dict(conn.execute(
+                'SELECT * FROM income_records WHERE id=?', (id_,)
+            ).fetchone() or {})
+            conn.row_factory = None
+            conn.execute('DELETE FROM income_records WHERE id=?', (id_,))
+            for field in self._INCOME_FIELDS:
+                self._log_field(conn, 'income_records', id_, 'DELETE',
+                                field, old.get(field), None)
+            conn.commit()
 
     def get_incomes(self, year, month, income_type_id=None, payment_method_id=None):
         sql = '''
@@ -408,24 +496,65 @@ class Database:
     # ------------------------------------------------------------------
     # EXPENSE RECORDS
     # ------------------------------------------------------------------
-    def add_expense(self, category_id, amount, description, date_str, payment_method_id, is_recurring=False):
-        return self._execute(
-            '''INSERT INTO expense_records
-               (category_id, amount, description, date, payment_method_id, is_recurring)
-               VALUES (?, ?, ?, ?, ?, ?)''',
-            (category_id, amount, description, date_str, payment_method_id, is_recurring)
-        )
+    _EXPENSE_FIELDS = ['category_id', 'amount', 'description', 'date',
+                       'payment_method_id', 'is_recurring']
 
-    def update_expense(self, id_, category_id, amount, description, date_str, payment_method_id, is_recurring):
-        self._execute(
-            '''UPDATE expense_records
-               SET category_id=?, amount=?, description=?, date=?, payment_method_id=?, is_recurring=?
-               WHERE id=?''',
-            (category_id, amount, description, date_str, payment_method_id, is_recurring, id_)
-        )
+    def add_expense(self, category_id, amount, description, date_str,
+                    payment_method_id, is_recurring=False):
+        new_vals = dict(zip(self._EXPENSE_FIELDS,
+                            [category_id, amount, description, date_str,
+                             payment_method_id, is_recurring]))
+        with sqlite3.connect(self.db_path) as conn:
+            cur = conn.execute(
+                '''INSERT INTO expense_records
+                   (category_id, amount, description, date, payment_method_id, is_recurring)
+                   VALUES (?, ?, ?, ?, ?, ?)''',
+                (category_id, amount, description, date_str, payment_method_id, is_recurring)
+            )
+            rid = cur.lastrowid
+            for field, val in new_vals.items():
+                self._log_field(conn, 'expense_records', rid, 'INSERT', field, None, val)
+            conn.commit()
+        return rid
+
+    def update_expense(self, id_, category_id, amount, description, date_str,
+                       payment_method_id, is_recurring):
+        new_vals = dict(zip(self._EXPENSE_FIELDS,
+                            [category_id, amount, description, date_str,
+                             payment_method_id, is_recurring]))
+        with sqlite3.connect(self.db_path) as conn:
+            conn.row_factory = sqlite3.Row
+            old = dict(conn.execute(
+                'SELECT * FROM expense_records WHERE id=?', (id_,)
+            ).fetchone() or {})
+            conn.row_factory = None
+            conn.execute(
+                '''UPDATE expense_records
+                   SET category_id=?, amount=?, description=?, date=?,
+                       payment_method_id=?, is_recurring=?
+                   WHERE id=?''',
+                (category_id, amount, description, date_str,
+                 payment_method_id, is_recurring, id_)
+            )
+            for field, new_val in new_vals.items():
+                old_val = old.get(field)
+                if str(old_val) != str(new_val):
+                    self._log_field(conn, 'expense_records', id_, 'UPDATE',
+                                    field, old_val, new_val)
+            conn.commit()
 
     def delete_expense(self, id_):
-        self._execute('DELETE FROM expense_records WHERE id = ?', (id_,))
+        with sqlite3.connect(self.db_path) as conn:
+            conn.row_factory = sqlite3.Row
+            old = dict(conn.execute(
+                'SELECT * FROM expense_records WHERE id=?', (id_,)
+            ).fetchone() or {})
+            conn.row_factory = None
+            conn.execute('DELETE FROM expense_records WHERE id=?', (id_,))
+            for field in self._EXPENSE_FIELDS:
+                self._log_field(conn, 'expense_records', id_, 'DELETE',
+                                field, old.get(field), None)
+            conn.commit()
 
     def duplicate_expense(self, id_):
         row = self._fetchone('SELECT * FROM expense_records WHERE id = ?', (id_,))
@@ -509,7 +638,18 @@ class Database:
         )
 
     def update_debt_status_id(self, id_, status_id):
-        self._execute('UPDATE debts SET status_id=? WHERE id=?', (status_id, id_))
+        with sqlite3.connect(self.db_path) as conn:
+            conn.row_factory = sqlite3.Row
+            old = dict(conn.execute(
+                'SELECT status_id FROM debts WHERE id=?', (id_,)
+            ).fetchone() or {})
+            conn.row_factory = None
+            conn.execute('UPDATE debts SET status_id=? WHERE id=?', (status_id, id_))
+            old_val = old.get('status_id')
+            if str(old_val) != str(status_id):
+                self._log_field(conn, 'debts', id_, 'UPDATE',
+                                'status_id', old_val, status_id)
+            conn.commit()
 
     def delete_debt(self, id_):
         self._execute('DELETE FROM debts WHERE id = ?', (id_,))
@@ -784,17 +924,60 @@ class Database:
     # ------------------------------------------------------------------
     # AUDIT LOG
     # ------------------------------------------------------------------
-    def log_audit(self, table_name, record_id, action, old_value=None, new_value=None):
+    def log_audit(self, table_name, record_id, action, field_name=None,
+                  old_value=None, new_value=None):
+        """Compatibilidad: inserta una fila en audit_log."""
         self._execute(
-            '''INSERT INTO audit_log (table_name, record_id, action, old_value, new_value)
-               VALUES (?, ?, ?, ?, ?)''',
-            (table_name, record_id, action, old_value, new_value)
+            '''INSERT INTO audit_log
+               (table_name, record_id, action, field_name, old_value, new_value, user_name)
+               VALUES (?, ?, ?, ?, ?, ?, ?)''',
+            (table_name, record_id, action, field_name,
+             old_value, new_value, self._get_current_user())
         )
 
     def get_audit_log(self, limit=200):
         return self._fetchall(
             'SELECT * FROM audit_log ORDER BY changed_at DESC LIMIT ?', (limit,)
         )
+
+    _AUDIT_TABLES = {
+        'income_records':   'Ingresos',
+        'expense_records':  'Gastos',
+        'debts':            'Deudas',
+        'app_settings':     'Configuración',
+    }
+
+    def get_audit_report(self, year=None, month=None, table_filter=None,
+                         action_filter=None, limit=50, offset=0):
+        """Retorna (rows, total) para el reporte de auditoría con paginación."""
+        conditions = ['1=1']
+        params = []
+
+        if year:
+            conditions.append("strftime('%Y', changed_at) = ?")
+            params.append(str(year))
+        if month:
+            conditions.append("strftime('%m', changed_at) = ?")
+            params.append(f'{int(month):02d}')
+        if table_filter:
+            conditions.append('table_name = ?')
+            params.append(table_filter)
+        if action_filter:
+            conditions.append('action = ?')
+            params.append(action_filter)
+
+        where = ' AND '.join(conditions)
+        total_row = self._fetchone(
+            f'SELECT COUNT(*) AS n FROM audit_log WHERE {where}', params
+        )
+        total = total_row['n'] if total_row else 0
+
+        rows = self._fetchall(
+            f'SELECT * FROM audit_log WHERE {where} '
+            f'ORDER BY changed_at DESC LIMIT ? OFFSET ?',
+            params + [limit, offset]
+        )
+        return rows, total
 
     # ------------------------------------------------------------------
     # BACKUP / RESTORE

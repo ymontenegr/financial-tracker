@@ -1,6 +1,6 @@
-# Financial Tracker v1.1.0
+# Financial Tracker v1.2.0
 
-Aplicación de escritorio minimalista y moderna para Linux Ubuntu 24.04. Control personal de finanzas: ingresos, gastos, deudas futuras, alertas por correo y reportes exportables.
+Aplicación de escritorio minimalista y moderna para Linux Ubuntu 24.04. Control personal de finanzas: ingresos, gastos, deudas futuras, alertas por correo, reportes exportables y auditoría completa de cambios.
 
 ---
 
@@ -24,7 +24,7 @@ Aplicación de escritorio minimalista y moderna para Linux Ubuntu 24.04. Control
 
 ### Gastos
 - Registro con categoría (color), monto, fecha, método de pago y descripción
-- Marcar como gasto recurrente
+- Marcar como **gasto recurrente** con indicador visual de ícono de repetición
 - Acciones: editar, eliminar, duplicar registro
 - Filtros por mes/año, categoría, método de pago y recurrentes
 - Panel lateral **Top 10 categorías** más usadas (últimos 3 meses) con barra de progreso
@@ -43,10 +43,21 @@ Aplicación de escritorio minimalista y moderna para Linux Ubuntu 24.04. Control
 | R3 — Por Categoría | Todos los gastos de una categoría en un rango de fechas |
 | R4 — Deudas | Listado de deudas por estado y período |
 | R5 — Balance Acumulado | Evolución mes a mes con acumulado |
+| R6 — Auditoría | Registro de todos los cambios realizados, filtrable por mes, tabla y acción |
 
 - Vista previa en pantalla antes de exportar
-- Exportar a **PDF** (encabezado, pie de página y columnas con ajuste automático de texto)
+- Exportar a **PDF** (encabezado, pie de página, columnas con ajuste automático de texto, repetición de encabezado en cada página)
 - Exportar a **CSV**
+- Paginación en vista previa del reporte R6 (50 registros por página)
+
+### Auditoría de transacciones
+- Cada **INSERT, UPDATE y DELETE** sobre ingresos, gastos y estado de deudas queda registrado
+- Granularidad por campo: un registro de auditoría por cada campo modificado en un UPDATE
+- Campos auditados: tabla, ID del registro, acción, campo, valor anterior, valor nuevo, usuario y fecha/hora
+- Configuraciones auditadas: nombre de usuario, moneda, símbolo, saldo inicial, formato de fecha y tema
+- La tabla `audit_log` se migra automáticamente en bases de datos existentes (sin pérdida de datos)
+- Consulta disponible como **R6 — Auditoría** en la sección Reportes
+- PDF con filas coloreadas por acción (verde INSERT · amarillo UPDATE · rojo DELETE) y leyenda
 
 ### Configuración
 - **Categorías de gasto**: agregar, editar, asignar color, activar/desactivar
@@ -128,14 +139,14 @@ financial-tracker/
 ├── src/
 │   ├── main.py                        # Punto de entrada, shell + sidebar
 │   ├── db/
-│   │   └── database.py                # 10 tablas SQLite + seed data
+│   │   └── database.py                # Tablas SQLite, CRUD, auditoría
 │   ├── modules/
 │   │   ├── dashboard/view.py          # KPIs + 3 gráficos
 │   │   ├── income/view.py             # Módulo ingresos
 │   │   ├── expenses/view.py           # Módulo gastos + Top 10
 │   │   ├── debts/view.py              # Módulo deudas futuras
 │   │   ├── notifications/notifier.py  # Scheduler de correos
-│   │   ├── reports/view.py            # 5 reportes + PDF/CSV
+│   │   ├── reports/view.py            # 6 reportes + PDF/CSV + paginación
 │   │   └── settings/view.py           # Configuración completa
 │   ├── assets/
 │   │   ├── styles/app.css             # Estilos GTK
@@ -161,9 +172,34 @@ La base de datos se almacena en `~/.local/share/financial-tracker/financial_trac
 - Moneda por defecto: **COP** (peso colombiano)
 - Formato de fecha: **dd/mm/yyyy**
 
+### Tabla audit_log
+
+Registra todos los cambios con los siguientes campos:
+
+| Campo | Descripción |
+|---|---|
+| `table_name` | Tabla afectada (`income_records`, `expense_records`, `debts`, `app_settings`) |
+| `record_id` | ID del registro modificado |
+| `action` | Tipo de operación: `INSERT`, `UPDATE` o `DELETE` |
+| `field_name` | Campo específico que cambió |
+| `old_value` | Valor anterior al cambio |
+| `new_value` | Valor nuevo |
+| `user_name` | Usuario que realizó el cambio |
+| `changed_at` | Fecha y hora del cambio |
+
 ---
 
 ## Historial de versiones
+
+### v1.2.0 — Abril 2026
+- **Auditoría de transacciones**: registro automático por campo de INSERT/UPDATE/DELETE en ingresos, gastos, estado de deudas y configuraciones
+- **R6 — Auditoría**: nuevo reporte con filtros por mes, tabla y acción; exportación PDF (coloreada por tipo de operación) y CSV
+- **Paginación en reportes**: vista previa del R6 con navegación Anterior/Siguiente (50 registros/página)
+- **Migración automática de schema**: la tabla `audit_log` se actualiza sin pérdida de datos en instalaciones existentes
+- Corrección: panel de reportes cortado — `hexpand=False` en panel izquierdo + anchos mínimos por columna en vista previa
+- Corrección: textos truncados en tabla de vista previa — elipsis con tooltip en columna Descripción
+- Corrección: campo "Gasto recurrente" rediseñado como `CheckButton` con ícono y descripción
+- Corrección: crash en módulo Presupuestos al editar valores — `GLib.idle_add` para diferir el rebuild del listbox
 
 ### v1.1.0 — Abril 2026
 - Ícono de aplicación propio (SVG vectorial, generado con cairosvg en tamaños 16–512 px)

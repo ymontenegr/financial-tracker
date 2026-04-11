@@ -389,10 +389,20 @@ class ExpenseFormDialog(Gtk.Dialog):
         self._desc_entry.set_placeholder_text('Descripción del gasto (obligatorio)')
         content.append(self._labeled('Descripción *', self._desc_entry))
 
-        # Recurrente
-        self._recur_switch = Gtk.Switch()
-        self._recur_switch.set_valign(Gtk.Align.CENTER)
-        content.append(self._labeled('Gasto recurrente', self._recur_switch))
+        # Recurrente — CheckButton como fila destacada
+        self._recur_switch = Gtk.CheckButton()
+        recur_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        recur_row.set_margin_top(4)
+        recur_icon = Gtk.Image.new_from_icon_name('media-playlist-repeat-symbolic')
+        recur_icon.set_pixel_size(16)
+        recur_icon.set_opacity(0.6)
+        recur_lbl = Gtk.Label(label='Este gasto se repite mensualmente', xalign=0)
+        recur_lbl.set_hexpand(True)
+        recur_lbl.add_css_class('dim-label')
+        recur_row.append(recur_icon)
+        recur_row.append(recur_lbl)
+        recur_row.append(self._recur_switch)
+        content.append(recur_row)
 
         if record:
             self._load(record, date_fmt)

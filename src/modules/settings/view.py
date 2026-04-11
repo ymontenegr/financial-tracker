@@ -8,7 +8,7 @@ Presupuestos, SMTP, General, Respaldo.
 import gi
 gi.require_version('Gtk', '4.0')
 gi.require_version('Adw', '1')
-from gi.repository import Gtk, Adw
+from gi.repository import Gtk, Adw, GLib
 
 import os
 from datetime import datetime
@@ -549,7 +549,9 @@ class SettingsView(Gtk.Box):
                         mo  = int(month_combo.get_active_id())
                         if val > 0:
                             self.db.set_budget_goal(c_id, yr, mo, val)
-                        refresh_budgets()
+                        # Diferir la reconstrucción al siguiente ciclo del main loop
+                        # para no destruir el widget que aún está procesando el evento
+                        GLib.idle_add(refresh_budgets)
                     return on_change
 
                 spin.connect('value-changed', make_save(cat['id'], spin))

@@ -191,6 +191,10 @@ Registra todos los cambios con los siguientes campos:
 
 ## Historial de versiones
 
+### v1.2.1 — Abril 2026
+- Corrección SMTP: soporte para puerto 465 (SSL directo) además de 587 (STARTTLS) — Gmail requiere puerto 465 con `SMTP_SSL`
+- Conexión SMTP manejada con context manager para cierre seguro en caso de error
+
 ### v1.2.0 — Abril 2026
 - **Auditoría de transacciones**: registro automático por campo de INSERT/UPDATE/DELETE en ingresos, gastos, estado de deudas y configuraciones
 - **R6 — Auditoría**: nuevo reporte con filtros por mes, tabla y acción; exportación PDF (coloreada por tipo de operación) y CSV

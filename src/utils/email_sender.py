@@ -7,20 +7,32 @@ from email.mime.multipart import MIMEMultipart
 
 
 def send_email(subject, body_html, smtp_server, smtp_port, smtp_user, smtp_password, recipient):
-    """Envía un correo HTML. Retorna (True, msg) o (False, error)."""
+    """Envía un correo HTML. Retorna (True, msg) o (False, error).
+
+    Puerto 465 → SMTP_SSL (SSL desde la conexión).
+    Puerto 587 u otros → SMTP + STARTTLS.
+    """
     msg = MIMEMultipart('alternative')
     msg['From']    = smtp_user
     msg['To']      = recipient
     msg['Subject'] = subject
     msg.attach(MIMEText(body_html, 'html', 'utf-8'))
 
+    port = int(smtp_port)
     try:
-        server = smtplib.SMTP(smtp_server, int(smtp_port), timeout=15)
-        server.ehlo()
-        server.starttls()
-        server.login(smtp_user, smtp_password)
-        server.sendmail(smtp_user, recipient, msg.as_string())
-        server.quit()
+        if port == 465:
+            # SSL directo desde el inicio de la conexión
+            with smtplib.SMTP_SSL(smtp_server, port, timeout=15) as server:
+                server.login(smtp_user, smtp_password)
+                server.sendmail(smtp_user, recipient, msg.as_string())
+        else:
+            # STARTTLS (587, 25, etc.)
+            with smtplib.SMTP(smtp_server, port, timeout=15) as server:
+                server.ehlo()
+                server.starttls()
+                server.ehlo()
+                server.login(smtp_user, smtp_password)
+                server.sendmail(smtp_user, recipient, msg.as_string())
         return True, 'Correo enviado correctamente.'
     except Exception as e:
         return False, str(e)

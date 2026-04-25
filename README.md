@@ -1,4 +1,4 @@
-# Financial Tracker v1.2.0
+# Financial Tracker v1.2.2
 
 Aplicación de escritorio minimalista y moderna para Linux Ubuntu 24.04. Control personal de finanzas: ingresos, gastos, deudas futuras, alertas por correo, reportes exportables y auditoría completa de cambios.
 
@@ -77,12 +77,17 @@ Aplicación de escritorio minimalista y moderna para Linux Ubuntu 24.04. Control
 - Correo HTML con detalle: nombre, monto, fecha de vencimiento, días restantes
 - Correo de prueba desde la configuración
 
+### Ayuda
+- Panel con lista de **atajos de teclado** con estilo de pastilla monoespaciada
+- Botón **Acerca de** que abre un diálogo centrado con ícono, versión, autor, correo y enlace al repositorio
+
 ### Funcionalidades adicionales
 - **Ícono de aplicación**: ícono propio integrado en el sistema (XDG) y visible en el taskbar
 - **Modo oscuro/claro**: toggle en la barra superior (persiste entre sesiones)
 - **Búsqueda global**: `Ctrl+F` — busca en la vista activa
 - **Gastos recurrentes**: al inicio de cada mes pregunta si registrar automáticamente
 - **Atajos de teclado**: `Ctrl+I` (ingreso), `Ctrl+E` (gasto), `Ctrl+D` (deuda), `Ctrl+H` (dashboard), `Ctrl+P` (reportes)
+- **Botón Salir** en la parte inferior del sidebar para cerrar la aplicación
 
 ---
 
@@ -147,6 +152,7 @@ financial-tracker/
 │   │   ├── debts/view.py              # Módulo deudas futuras
 │   │   ├── notifications/notifier.py  # Scheduler de correos
 │   │   ├── reports/view.py            # 6 reportes + PDF/CSV + paginación
+│   │   ├── help/view.py               # Atajos de teclado + diálogo Acerca de
 │   │   └── settings/view.py           # Configuración completa
 │   ├── assets/
 │   │   ├── styles/app.css             # Estilos GTK
@@ -190,6 +196,15 @@ Registra todos los cambios con los siguientes campos:
 ---
 
 ## Historial de versiones
+
+### v1.2.2 — Abril 2026
+- **Módulo Ayuda**: nueva sección en el sidebar con tabla de atajos de teclado y diálogo "Acerca de" centrado (ícono, versión, autor, correo, enlace al repositorio)
+- **Botón Salir**: agregado en la parte inferior del sidebar para cerrar la aplicación
+- **Íconos del sidebar corregidos**: reemplazados íconos inexistentes por nombres válidos del tema GTK/Adwaita (`go-home-symbolic`, `list-add-symbolic`, `tag-symbolic`, `alarm-symbolic`, `x-office-spreadsheet-symbolic`, `help-browser-symbolic`, `preferences-system-symbolic`)
+- **Gráficas del Dashboard modernizadas**:
+  - Barras: etiquetas de valor sobre cada barra, rejilla horizontal sutil, leyenda limpia
+  - Dona: eje separado para leyenda personalizada con cuadros de color, total formateado en el centro
+  - Línea: suavizado por regresión polinomial (numpy), marcadores de dispersión, anotación del último valor, relleno con gradiente de transparencia
 
 ### v1.2.1 — Abril 2026
 - Corrección SMTP: soporte para puerto 465 (SSL directo) además de 587 (STARTTLS) — Gmail requiere puerto 465 con `SMTP_SSL`

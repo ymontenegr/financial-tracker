@@ -24,14 +24,16 @@ from modules.debts.view       import DebtsView
 from modules.reports.view     import ReportsView
 from modules.settings.view    import SettingsView
 from modules.notifications.notifier import Notifier
+from modules.help.view import HelpView
 
 
 NAV_ITEMS = [
-    ('dashboard', 'view-dashboard-symbolic',       'Dashboard'),
-    ('income',    'wallet-symbolic',               'Ingresos'),
-    ('expenses',  'shopping-cart-symbolic',        'Gastos'),
-    ('debts',     'appointment-soon-symbolic',     'Deudas Futuras'),
-    ('reports',   'emblem-documents-symbolic',     'Reportes'),
+    ('dashboard', 'go-home-symbolic',              'Dashboard'),
+    ('income',    'list-add-symbolic',             'Ingresos'),
+    ('expenses',  'tag-symbolic',                  'Gastos'),
+    ('debts',     'alarm-symbolic',                'Deudas Futuras'),
+    ('reports',   'x-office-spreadsheet-symbolic', 'Reportes'),
+    ('help',      'help-browser-symbolic',         'Ayuda'),
     ('settings',  'preferences-system-symbolic',   'Configuración'),
 ]
 
@@ -128,12 +130,36 @@ class MainWindow(Adw.ApplicationWindow):
         self.nav_list = Gtk.ListBox()
         self.nav_list.set_selection_mode(Gtk.SelectionMode.SINGLE)
         self.nav_list.add_css_class('sidebar-listbox')
+        self.nav_list.set_vexpand(True)
         self.nav_list.connect('row-selected', self._on_nav_selected)
         sidebar.append(self.nav_list)
 
         for name, icon, label in NAV_ITEMS:
             row = self._nav_row(name, icon, label)
             self.nav_list.append(row)
+
+        # Separador y botón Salir al fondo del sidebar
+        sep = Gtk.Separator()
+        sep.set_margin_top(4)
+        sep.set_margin_bottom(4)
+        sidebar.append(sep)
+
+        quit_btn = Gtk.Button()
+        quit_btn.add_css_class('flat')
+        quit_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        quit_box.set_margin_top(8)
+        quit_box.set_margin_bottom(12)
+        quit_box.set_margin_start(16)
+        quit_box.set_margin_end(16)
+        quit_icon = Gtk.Image(icon_name='system-shutdown-symbolic')
+        quit_lbl  = Gtk.Label(label='Salir', xalign=0)
+        quit_lbl.set_hexpand(True)
+        quit_lbl.add_css_class('nav-label')
+        quit_box.append(quit_icon)
+        quit_box.append(quit_lbl)
+        quit_btn.set_child(quit_box)
+        quit_btn.connect('clicked', lambda _: self.get_application().quit())
+        sidebar.append(quit_btn)
 
         # Seleccionar Dashboard al inicio
         self.nav_list.select_row(self.nav_list.get_row_at_index(0))
@@ -186,6 +212,7 @@ class MainWindow(Adw.ApplicationWindow):
         self.debts_view     = DebtsView(db=self.db, toast_cb=self.show_toast, parent_win=self,
                                         on_expense_added=self.expense_view.refresh)
         self.reports_view   = ReportsView(db=self.db, toast_cb=self.show_toast, parent_win=self)
+        self.help_view      = HelpView(parent_win=self, db=self.db)
         self.settings_view  = SettingsView(db=self.db, toast_cb=self.show_toast,
                                            on_settings_changed=self._on_settings_changed)
 
@@ -194,6 +221,7 @@ class MainWindow(Adw.ApplicationWindow):
         self.stack.add_named(self.expense_view,   'expenses')
         self.stack.add_named(self.debts_view,     'debts')
         self.stack.add_named(self.reports_view,   'reports')
+        self.stack.add_named(self.help_view,      'help')
         self.stack.add_named(self.settings_view,  'settings')
 
     # ------------------------------------------------------------------

@@ -200,103 +200,209 @@ class DashboardView(Gtk.Box):
 
         return outer
 
+    # ── Paleta y estilos compartidos ───────────────────────────────────
+    _C_GREEN  = '#27AE60'
+    _C_RED    = '#E74C3C'
+    _C_BLUE   = '#4F8EF7'
+    _C_GRAY   = '#BDC3C7'
+
+    def _apply_chart_style(self, ax):
+        """Estilo limpio y moderno para todos los gráficos."""
+        ax.spines['top'].set_visible(False)
+        ax.spines['right'].set_visible(False)
+        ax.spines['left'].set_color(self._C_GRAY)
+        ax.spines['bottom'].set_color(self._C_GRAY)
+        ax.tick_params(colors='#7F8C8D', labelsize=8)
+        ax.yaxis.grid(True, color=self._C_GRAY, linestyle='--', linewidth=0.5, alpha=0.6)
+        ax.set_axisbelow(True)
+
     def _chart_bar(self, symbol):
-        """Ingresos vs Gastos por semana."""
-        data = self.db.get_weekly_breakdown(self._year, self._month)
+        """Ingresos vs Gastos por semana — barras modernas con etiquetas."""
+        data     = self.db.get_weekly_breakdown(self._year, self._month)
+        incomes  = [d['income']  for d in data]
+        expenses = [d['expense'] for d in data]
+        weeks    = [d['week']    for d in data]
 
         fig = Figure(figsize=(6, 3.5), dpi=96, facecolor='none')
         ax  = fig.add_subplot(111)
         ax.set_facecolor('none')
+        self._apply_chart_style(ax)
 
-        weeks   = [d['week'] for d in data]
-        incomes = [d['income'] for d in data]
-        expenses= [d['expense'] for d in data]
+        if any(v > 0 for v in incomes + expenses):
+            x = list(range(len(weeks)))
+            w = 0.38
+            bars_i = ax.bar([i - w/2 for i in x], incomes,  w,
+                            color=self._C_GREEN, alpha=0.88,
+                            label='Ingresos', zorder=3)
+            bars_e = ax.bar([i + w/2 for i in x], expenses, w,
+                            color=self._C_RED,   alpha=0.88,
+                            label='Gastos',   zorder=3)
 
-        if weeks:
-            x = range(len(weeks))
-            w = 0.35
-            ax.bar([i - w/2 for i in x], incomes,  w, label='Ingresos', color='#2ECC71', alpha=0.85)
-            ax.bar([i + w/2 for i in x], expenses, w, label='Gastos',   color='#E74C3C', alpha=0.85)
-            ax.set_xticks(list(x))
+            # Etiquetas de valor encima de cada barra
+            for bar in bars_i:
+                h = bar.get_height()
+                if h > 0:
+                    ax.text(bar.get_x() + bar.get_width()/2, h,
+                            f'{symbol}{h:,.0f}',
+                            ha='center', va='bottom', fontsize=6.5,
+                            color=self._C_GREEN, fontweight='bold')
+            for bar in bars_e:
+                h = bar.get_height()
+                if h > 0:
+                    ax.text(bar.get_x() + bar.get_width()/2, h,
+                            f'{symbol}{h:,.0f}',
+                            ha='center', va='bottom', fontsize=6.5,
+                            color=self._C_RED, fontweight='bold')
+
+            ax.set_xticks(x)
             ax.set_xticklabels(weeks)
+            ax.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(
+                lambda v, _: f'{symbol}{v:,.0f}'
+            ))
+            leg = ax.legend(fontsize=8, framealpha=0, loc='upper left')
+            for text in leg.get_texts():
+                text.set_color('#7F8C8D')
         else:
-            ax.text(0.5, 0.5, 'Sin datos', ha='center', va='center', transform=ax.transAxes)
+            ax.text(0.5, 0.5, 'Sin datos en este período',
+                    ha='center', va='center', transform=ax.transAxes,
+                    color='#95A5A6', fontsize=10)
 
-        ax.set_title(f'Ingresos vs Gastos — {month_name(self._month)} {self._year}', fontsize=10)
-        ax.legend(fontsize=8)
-        ax.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(
-            lambda x, _: f'{symbol}{x:,.0f}'
-        ))
-        ax.tick_params(labelsize=8)
-        fig.tight_layout(pad=1.0)
-
+        ax.set_title(f'Ingresos vs Gastos — {month_name(self._month)} {self._year}',
+                     fontsize=10, fontweight='bold', color='#2C3E50', pad=10)
+        fig.tight_layout(pad=1.2)
         canvas = FigureCanvas(fig)
-        canvas.set_size_request(400, 250)
+        canvas.set_size_request(400, 260)
         return canvas
 
     def _chart_pie(self):
-        """Distribución de gastos por categoría."""
+        """Donut moderno: total en el centro, leyenda lateral."""
         data = self.db.get_expense_by_category(self._year, self._month)
 
-        fig = Figure(figsize=(5, 3.5), dpi=96, facecolor='none')
-        ax  = fig.add_subplot(111)
+        fig = Figure(figsize=(5.5, 3.5), dpi=96, facecolor='none')
+        ax  = fig.add_axes([0, 0, 0.6, 1])   # donut ocupa 60% izquierdo
         ax.set_facecolor('none')
 
         if data:
-            labels = [d['name'] or 'Sin cat.' for d in data]
-            values = [d['total'] for d in data]
-            colors_list = [hex_to_rgb(d.get('color') or '#4F8EF7') for d in data]
-            wedges, texts, autotexts = ax.pie(
-                values, labels=None, colors=colors_list,
-                autopct='%1.1f%%', startangle=90,
-                pctdistance=0.75, wedgeprops=dict(width=0.6)
-            )
-            for at in autotexts:
-                at.set_fontsize(7)
-            ax.legend(wedges, labels, loc='lower center', fontsize=7,
-                      bbox_to_anchor=(0.5, -0.15), ncol=3)
-            ax.set_title('Gastos por Categoría', fontsize=10)
-        else:
-            ax.text(0.5, 0.5, 'Sin gastos', ha='center', va='center', transform=ax.transAxes)
-            ax.set_title('Gastos por Categoría', fontsize=10)
+            labels      = [d['name'] or 'Sin cat.' for d in data]
+            values      = [d['total'] for d in data]
+            total       = sum(values)
+            colors_list = [hex_to_rgb(d.get('color') or self._C_BLUE) for d in data]
 
-        fig.tight_layout(pad=1.0)
+            wedges, _ = ax.pie(
+                values,
+                colors=colors_list,
+                startangle=90,
+                wedgeprops=dict(width=0.55, edgecolor='white', linewidth=1.5),
+                counterclock=False,
+            )
+
+            # Texto central: total
+            ax.text(0, 0.10, 'Total',  ha='center', va='center',
+                    fontsize=8, color='#7F8C8D')
+            currency = self.db.get_setting('currency') or 'COP'
+            symbol   = self.db.get_setting('currency_symbol') or '$'
+            from utils.helpers import format_currency
+            ax.text(0, -0.12, format_currency(total, symbol, currency),
+                    ha='center', va='center',
+                    fontsize=9, fontweight='bold', color='#2C3E50')
+
+            # Leyenda lateral derecha
+            legend_ax = fig.add_axes([0.58, 0.05, 0.42, 0.90])
+            legend_ax.set_facecolor('none')
+            legend_ax.axis('off')
+            pcts = [v / total * 100 for v in values]
+            for idx, (label, pct, color) in enumerate(zip(labels, pcts, colors_list)):
+                y = 0.95 - idx * (0.90 / max(len(labels), 1))
+                legend_ax.add_patch(matplotlib.patches.FancyBboxPatch(
+                    (0, y - 0.025), 0.12, 0.05,
+                    boxstyle='round,pad=0.01', color=color, transform=legend_ax.transAxes
+                ))
+                name = label if len(label) <= 14 else label[:13] + '…'
+                legend_ax.text(0.17, y, f'{name}  {pct:.1f}%',
+                               va='center', fontsize=7.5, color='#2C3E50',
+                               transform=legend_ax.transAxes)
+
+            ax.set_title('Gastos por Categoría', fontsize=10,
+                         fontweight='bold', color='#2C3E50', pad=8)
+        else:
+            ax.text(0.5, 0.5, 'Sin gastos registrados',
+                    ha='center', va='center', transform=ax.transAxes,
+                    color='#95A5A6', fontsize=10)
+            ax.set_title('Gastos por Categoría', fontsize=10,
+                         fontweight='bold', color='#2C3E50', pad=8)
+
         canvas = FigureCanvas(fig)
-        canvas.set_size_request(350, 250)
+        canvas.set_size_request(380, 260)
         return canvas
 
     def _chart_line(self, symbol):
-        """Evolución del balance durante el mes."""
+        """Balance diario con línea suavizada, relleno degradado y anotación del último valor."""
         data = self.db.get_balance_evolution(self._year, self._month)
 
-        fig = Figure(figsize=(12, 2.5), dpi=96, facecolor='none')
+        fig = Figure(figsize=(12, 2.8), dpi=96, facecolor='none')
         ax  = fig.add_subplot(111)
         ax.set_facecolor('none')
+        self._apply_chart_style(ax)
 
-        if data:
-            dates   = [d['date'][8:10] + '/' + d['date'][5:7] for d in data]
-            balances= [d['balance'] for d in data]
-            ax.plot(dates, balances, 'o-', color='#4F8EF7', linewidth=2, markersize=4)
-            ax.fill_between(range(len(balances)), 0, balances,
-                            where=[b >= 0 for b in balances], alpha=0.15, color='#2ECC71')
-            ax.fill_between(range(len(balances)), 0, balances,
-                            where=[b < 0 for b in balances],  alpha=0.15, color='#E74C3C')
-            ax.set_xticks(range(len(dates)))
-            ax.set_xticklabels(dates, rotation=45, fontsize=7)
-            ax.axhline(y=0, color='gray', linestyle='--', alpha=0.4)
+        if data and len(data) >= 1:
+            dates    = [d['date'][8:10] + '/' + d['date'][5:7] for d in data]
+            balances = [d['balance'] for d in data]
+            x_idx    = list(range(len(balances)))
+
+            # Línea suavizada con numpy si hay ≥ 4 puntos
+            if len(balances) >= 4:
+                import numpy as np
+                xnew  = np.linspace(0, len(balances) - 1, 300)
+                coefs = np.polyfit(x_idx, balances, min(3, len(balances) - 1))
+                ynew  = np.polyval(coefs, xnew)
+                ax.plot(xnew, ynew, color=self._C_BLUE, linewidth=2.2, zorder=3)
+                ax.fill_between(xnew, 0, ynew,
+                                where=ynew >= 0, alpha=0.18, color=self._C_GREEN, zorder=2)
+                ax.fill_between(xnew, 0, ynew,
+                                where=ynew < 0,  alpha=0.18, color=self._C_RED,   zorder=2)
+            else:
+                ax.plot(x_idx, balances, color=self._C_BLUE, linewidth=2.2, zorder=3)
+                ax.fill_between(x_idx, 0, balances,
+                                where=[b >= 0 for b in balances],
+                                alpha=0.18, color=self._C_GREEN, zorder=2)
+                ax.fill_between(x_idx, 0, balances,
+                                where=[b < 0 for b in balances],
+                                alpha=0.18, color=self._C_RED,   zorder=2)
+
+            # Puntos reales encima
+            ax.scatter(x_idx, balances, color=self._C_BLUE,
+                       s=30, zorder=4, edgecolors='white', linewidths=1)
+
+            # Anotación del último valor
+            last_x, last_y = x_idx[-1], balances[-1]
+            color_ann = self._C_GREEN if last_y >= 0 else self._C_RED
+            ax.annotate(
+                f'{symbol}{last_y:,.0f}',
+                xy=(last_x, last_y),
+                xytext=(last_x - 0.5, last_y + (max(balances) - min(balances)) * 0.12 + 1),
+                fontsize=8, fontweight='bold', color=color_ann,
+                arrowprops=dict(arrowstyle='->', color=color_ann, lw=1.2)
+            )
+
+            ax.axhline(y=0, color='#95A5A6', linestyle='--', linewidth=1, alpha=0.7)
+            step = max(1, len(dates) // 8)
+            shown_idx   = list(range(0, len(dates), step))
+            shown_labels = [dates[i] for i in shown_idx]
+            ax.set_xticks(shown_idx)
+            ax.set_xticklabels(shown_labels, rotation=30, fontsize=7.5)
             ax.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(
-                lambda x, _: f'{symbol}{x:,.0f}'
+                lambda v, _: f'{symbol}{v:,.0f}'
             ))
         else:
-            ax.text(0.5, 0.5, 'Sin datos de balance', ha='center', va='center',
-                    transform=ax.transAxes)
+            ax.text(0.5, 0.5, 'Sin datos de balance en este período',
+                    ha='center', va='center', transform=ax.transAxes,
+                    color='#95A5A6', fontsize=10)
 
-        ax.set_title('Evolución del Balance', fontsize=10)
-        ax.tick_params(labelsize=8)
-        fig.tight_layout(pad=1.0)
-
+        ax.set_title('Evolución del Balance', fontsize=10,
+                     fontweight='bold', color='#2C3E50', pad=8)
+        fig.tight_layout(pad=1.2)
         canvas = FigureCanvas(fig)
-        canvas.set_size_request(-1, 180)
+        canvas.set_size_request(-1, 200)
         return canvas
 
     # ------------------------------------------------------------------
